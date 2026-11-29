@@ -1,4 +1,6 @@
 from contextlib import asynccontextmanager
+from windows_mcp.allowlist.config import load as load_allowlist
+from windows_mcp.allowlist.gate import AppAllowlistGate
 from windows_mcp.config import enable_debug, is_debug
 from windows_mcp.infrastructure.config import ControlConfig, validate_idle_timeout
 from windows_mcp.infrastructure import (
@@ -406,6 +408,10 @@ def _build_mcp() -> FastMCP:
                     control_loop = None
 
     _mcp = FastMCP(name="windows-mcp", instructions=instructions, lifespan=lifespan)
+    allowlist = load_allowlist()
+    if allowlist is not None:
+        # Before ControlToolGate so a refused call never takes desktop control.
+        _mcp.add_middleware(AppAllowlistGate(allowlist, get_desktop=_get_desktop))
     _mcp.add_middleware(ControlToolGate(controller, notifier, ask_consent=ask_consent))
     register_all(_mcp, get_desktop=_get_desktop, get_analytics=_get_analytics)
     return _mcp

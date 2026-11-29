@@ -82,6 +82,7 @@ The codebase follows a layered service architecture under `src/windows_mcp/`:
 | `POSTHOG_HOST` | `https://us.i.posthog.com` | Override the PostHog host for anonymous telemetry, such as for a self-hosted PostHog deployment. Checked in `infrastructure/analytics.py`. |
 | `WINDOWS_MCP_WATCHDOG` | _(off)_ | Set to `on`/`1`/`true`/`yes`/`enabled` to start the UIA focus WatchDog thread. Unset, or any other value, leaves it off. Opt-in because it only emits debug logging today. When on, it polls the focused element every 0.25s and notifies the Tree service only when the RuntimeId changes; after 5 consecutive COMErrors it rebuilds the UIA client, with exponential backoff. `PumpEvents` runs only while a structure or property handler is registered (#332). Resolved in `__main__.py`. |
 | `WINDOWS_MCP_DEBUG` | `false` | Set to `1`/`true`/`yes`/`on` to enable debug mode. Checked in `config.py`. Also available as `--debug` CLI flag. |
+| `WINDOWS_MCP_ALLOWED_APPS` | _(off)_ | Comma-separated `process[=Launch Name\|Other]` entries. When set, `allowlist/gate.py` refuses input aimed at windows of other processes, launches of unlisted apps, `PowerShell` and `Process` kill. Targets are resolved in `allowlist/targets.py`; every registered tool must be classified there. |
 | `WINDOWS_MCP_DISABLE_FLASH` | _(off)_ | Set to `1`/`true`/`yes`/`on` to suppress the orange-red glowing border that briefly appears after every screenshot. Resolved in `desktop/flash_overlay.py`. |
 
 ## Security Context

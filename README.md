@@ -506,6 +506,15 @@ windows-mcp serve --exclude-tools "PowerShell,Registry" # Disable specific tools
 
 Tool names are not case-sensitive. A name that matches no tool stops the server with an error that lists the tool names.
 
+### Application Allowlist
+Set `WINDOWS_MCP_ALLOWED_APPS` to limit input to the windows of named applications. Entries are `process[=Start Menu name|other name]`, separated by commas:
+
+```shell
+WINDOWS_MCP_ALLOWED_APPS="tws.exe=Trader Workstation|Trader Workstation 10.50"
+```
+
+While it is set, every input call is checked before it takes desktop control, against the top-level window it would act on: the window under each `loc`, label, drag start or the cursor (`Click`, `Move`, `Scroll`, `MultiSelect`, `MultiEdit`), the focused window (`Type` without `loc`, `Shortcut`, `App` resize without a name) or the named window (`App` switch/resize). `App` launches only the listed Start Menu names or executables. `PowerShell` and `Process` kill are refused. Capture and timing tools are unaffected. A refused call returns `APP_NOT_ALLOWED` with the reason. Unset or empty means no restriction.
+
 ### TLS/HTTPS
 ```shell
 openssl req -x509 -newkey rsa:4096 -keyout key.pem -out cert.pem -days 365 -nodes
