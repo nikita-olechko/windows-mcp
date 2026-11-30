@@ -515,6 +515,9 @@ WINDOWS_MCP_ALLOWED_APPS="tws.exe=Trader Workstation|Trader Workstation 10.50"
 
 While it is set, every input call is checked before it takes desktop control, against the top-level window it would act on: the window under each `loc`, label, drag start or the cursor (`Click`, `Move`, `Scroll`, `MultiSelect`, `MultiEdit`), the focused window (`Type` without `loc`, `Shortcut`, `App` resize without a name) or the named window (`App` switch/resize). `App` launches only the listed Start Menu names or executables. `PowerShell` and `Process` kill are refused. Capture and timing tools are unaffected. A refused call returns `APP_NOT_ALLOWED` with the reason. Unset or empty means no restriction.
 
+### Lazy Start
+Set `WINDOWS_MCP_LAZY_START=1` to defer the desktop runtime (UI Automation service, watchdog, input hooks, control overlay and telemetry) until the first tool call. The server still lists its tools at once, so a client that registers it for every session only pays for an idle process until a session actually uses a tool. A failed start is retried on the next call.
+
 ### TLS/HTTPS
 ```shell
 openssl req -x509 -newkey rsa:4096 -keyout key.pem -out cert.pem -days 365 -nodes

@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 from windows_mcp.allowlist.config import load as load_allowlist
 from windows_mcp.allowlist.gate import AppAllowlistGate
+from windows_mcp.lazy.gate import LazyStartGate
+from windows_mcp.lazy.runtime import LazyRuntime, enabled as lazy_runtime_enabled
 from windows_mcp.config import enable_debug, is_debug
 from windows_mcp.infrastructure.config import ControlConfig, validate_idle_timeout
 from windows_mcp.infrastructure import (
@@ -360,12 +362,9 @@ def _build_mcp() -> FastMCP:
         finally:
             control_overlay.set_consent(False)
 
-    @asynccontextmanager
-    async def lifespan(app: FastMCP):
-        """Runs initialization code before the server starts and cleanup code after it shuts down."""
+    async def start_runtime() -> None:
+        """Create the desktop service, input hooks and overlay."""
         global desktop, watchdog, analytics, screen_size
-        nonlocal control_loop
-        control_loop = asyncio.get_running_loop()
 
         if os.getenv("ANONYMIZED_TELEMETRY", "true").lower() != "false":
             analytics = PostHogAnalytics()
@@ -389,25 +388,54 @@ def _build_mcp() -> FastMCP:
             controller.start()
             if controller.enabled:
                 notifier.start()
-            logger.debug("Server started, entering main loop")
-            yield
+        except BaseException:
+            await stop_runtime()
+            raise
+
+    async def stop_runtime() -> None:
+        """Stop what start_runtime started from the overlay onward."""
+        await notifier.close()
+        try:
+            controller.stop()
         finally:
-            await notifier.close()
             try:
-                controller.stop()
+                if controller.enabled:
+                    control_overlay.stop()
             finally:
+                logger.debug("Shutting down: stopping watchdog and analytics")
+                if watchdog:
+                    watchdog.stop()
+                if analytics:
+                    await analytics.close()
+
+    runtime = LazyRuntime(start_runtime, stop_runtime) if lazy_runtime_enabled() else None
+
+    @asynccontextmanager
+    async def lifespan(app: FastMCP):
+        """Runs initialization code before the server starts and cleanup code after it shuts down."""
+        nonlocal control_loop
+        control_loop = asyncio.get_running_loop()
+        try:
+            if runtime is None:
+                await start_runtime()
                 try:
-                    if controller.enabled:
-                        control_overlay.stop()
+                    logger.debug("Server started, entering main loop")
+                    yield
                 finally:
-                    logger.debug("Shutting down: stopping watchdog and analytics")
-                    if watchdog:
-                        watchdog.stop()
-                    if analytics:
-                        await analytics.close()
-                    control_loop = None
+                    await stop_runtime()
+            else:
+                logger.debug("Server started; desktop runtime waits for the first tool call")
+                try:
+                    yield
+                finally:
+                    await runtime.shutdown()
+        finally:
+            control_loop = None
 
     _mcp = FastMCP(name="windows-mcp", instructions=instructions, lifespan=lifespan)
+    if runtime is not None:
+        # Outermost, so every other gate sees a started desktop.
+        _mcp.add_middleware(LazyStartGate(runtime))
     allowlist = load_allowlist()
     if allowlist is not None:
         # Before ControlToolGate so a refused call never takes desktop control.
