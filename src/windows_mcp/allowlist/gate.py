@@ -29,6 +29,12 @@ class AppAllowlistGate(Middleware):
                     "code": "APP_NOT_ALLOWED",
                     "reason": reason,
                     "allowed": self.allowlist.describe(),
+                    "configure": (
+                        "Only the user can change this: WINDOWS_MCP_ALLOWED_APPS in the env of this "
+                        "server's entry in the MCP client config (for Claude Code, mcpServers in "
+                        "~/.claude.json), then reconnect the server. ~/.windows-mcp/config.toml does "
+                        "not hold the allowlist."
+                    ),
                 },
                 ensure_ascii=False,
             )
